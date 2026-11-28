@@ -134,6 +134,10 @@ main > * + * { margin-top: 12px; }
 .status-warning { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--warning) 70%, transparent); }
 .status .muted { display: block; margin-top: 4px; font-size: 13px; }
 
+.import-row { display: flex; gap: 12px; align-items: center; }
+.import-icon { font-size: 28px; }
+.import-mini { display: block; width: 100%; text-align: left; border: 0; border-radius: 14px; padding: 12px 16px; background: var(--brand-soft); color: var(--brand); font-weight: 600; font-size: 15px; }
+.import-mini .muted { font-weight: 400; }
 .banner { background: var(--brand-soft); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
 
 /* bar list */

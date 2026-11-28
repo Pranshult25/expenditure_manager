@@ -1,5 +1,5 @@
 /* Bachat service worker: makes the app open offline. Bump VERSION on every release. */
-const VERSION = 'bachat-v1';
+const VERSION = 'bachat-v2';
 const FILES = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/categories.js', 'js/parser.js', 'js/engine.js', 'js/content.js', 'js/charts.js', 'js/app.js',

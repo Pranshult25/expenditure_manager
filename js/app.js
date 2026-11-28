@@ -87,6 +87,7 @@
     const cycLabel = `${E.fmtDate(d.cycle.start)} – ${E.fmtDate(d.cycle.end)}`;
     let h = '';
     if (state.txns.some(t => t.sample)) h += `<div class="banner">You are looking at sample data. <button class="link" data-act="remove-sample">Remove sample data</button></div>`;
+    h += importCard();
 
     if (d.income) {
       const ratio = d.spendBudget ? cur.spend / d.spendBudget : 0;
@@ -167,10 +168,24 @@
         <li><span class="step-n">2</span><div><b>Paste your bank SMS</b><br><span class="muted">Copy debit alerts from Messages. OTPs and offers are skipped automatically.</span></div></li>
         <li><span class="step-n">3</span><div><b>Follow your plan</b><br><span class="muted">Safe-to-spend, forecast, and tips based on your own spending.</span></div></li>
       </ol>
-      <button class="btn primary block" data-act="go" data-view="add">Paste bank SMS</button>
+      <button class="btn primary block" data-act="import-file">📥 Import Bank SMS.txt</button>
+      <button class="btn block" data-act="go" data-view="add">Paste SMS or set up auto-collect</button>
       <button class="btn block" data-act="sample">Try it with sample messages</button>
       <p class="privacy">🔒 Everything stays on this phone. No bank login, no account, no server.</p>
     </section>`;
+  }
+
+  // One-tap weekly import from the file the iPhone Shortcut keeps filling.
+  function importCard() {
+    const last = state.meta.lastImport;
+    const days = last ? E.daysBetween(E.startOfDay(new Date(last)), today()) : null;
+    if (days !== null && days < 7) {
+      return `<button class="import-mini" data-act="import-file">📥 Import new bank SMS <span class="muted">· last ${days === 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago'}</span></button>`;
+    }
+    return `<section class="card import-due"><div class="import-row"><span class="import-icon" aria-hidden="true">📥</span>
+      <div><b>${days === null ? 'Import your bank SMS' : `It's been ${days} days since your last import`}</b>
+      <span class="muted block">${days === null ? 'Pick the Bank SMS.txt file your Shortcut fills.' : 'One tap to bring in this week\'s payments.'}</span></div></div>
+      <button class="btn primary block" data-act="import-file">Import Bank SMS.txt</button></section>`;
   }
 
   function insightCard(i) {
@@ -214,14 +229,13 @@
         <ol><li>Open <b>Messages</b> and find your bank's chat (for example AD-HDFCBK or JM-SBIUPI).</li>
         <li>Long-press a debit alert and tap <b>Copy</b>.</li>
         <li>Come back here and tap <b>Paste from clipboard</b>. Repeat for more, or collect them in a note first (below).</li></ol></details>
-      <details><summary>Collect bank SMS automatically with Shortcuts</summary>
-        <p>iPhone can save every bank alert to a note for you, so once a week you paste them all in one go.</p>
-        <ol><li>Open the <b>Shortcuts</b> app → <b>Automation</b> → <b>+</b> → <b>Message</b>.</li>
-        <li>Set <b>Message Contains</b> to <code>debited</code>. Choose <b>Run Immediately</b>.</li>
-        <li>Add the action <b>Append to Note</b>, pick (or create) a note called <b>Bank SMS</b>, and insert <b>Shortcut Input → Content</b>.</li>
-        <li>Repeat for the words <code>credited</code>, <code>spent</code> and <code>Sent Rs</code> so every bank's format is caught.</li>
-        <li>Every Sunday: open the note, Select All, Copy, paste here, then clear the note.</li></ol>
-        <p class="muted">Bachat skips anything that is not a real payment, and ignores messages you already added.</p></details>
+      <details${state.meta.lastImport ? '' : ' open'}><summary>Collect bank SMS automatically (one-time setup)</summary>
+        <p>Your iPhone saves every bank alert into one file by itself. Once a week you tap <b>Import</b> on the Home screen. That's it.</p>
+        <ol><li>Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Message</b>.</li>
+        <li><b>Message Contains:</b> <code>debited</code> → choose <b>Run Immediately</b> → <b>Next</b>.</li>
+        <li><b>New Blank Automation</b> → add <b>Append to Text File</b>. Tap <i>Text</i> → <b>Shortcut Input</b>, then tap it again → <b>Content</b>. File path: <code>Bank SMS.txt</code>. Tap <b>Done</b>.</li>
+        <li>Long-press the automation → <b>Duplicate</b>, and change the word to <code>credited</code>. Duplicate again for <code>Sent Rs</code>. (Use a credit card? One more for <code>spent</code>.)</li></ol>
+        <p class="muted">Never clear the file. Bachat skips OTPs, offers and anything you already imported, so re-importing the same file is safe.</p></details>
       <details><summary>Is my data safe?</summary>
         <p>Yes. Bachat has no server. Your messages are read on this phone and stored only in this app's storage. Nothing is uploaded anywhere. Use Settings → Export backup now and then, so you can restore if you change phones.</p></details>
     </section>`;
@@ -426,6 +440,8 @@
       have.add(t.id);
       n++;
     }
+    save();
+    state.meta.lastImport = Date.now();
     save();
     ui.preview = null; ui.pasteText = ''; ui.view = 'home';
     render(true);
@@ -699,6 +715,17 @@
   });
   $$('.tab').forEach(b => b.addEventListener('click', () => { ui.view = b.dataset.view; if (ui.view !== 'activity') ui.filterCat = ''; render(true); }));
   $('#gear').addEventListener('click', () => openSettings(false));
+  const gi = $('#global-import');
+  ACTIONS['import-file'] = () => { gi.value = ''; gi.click(); };
+  gi.addEventListener('change', async () => {
+    const f = gi.files[0];
+    if (!f) return;
+    const text = await f.text();
+    ui.pasteText = '';
+    readMessages(text, false);
+    const fresh = ui.preview ? ui.preview.txns.filter(t => !t.dup).length : 0;
+    if (ui.preview && ui.preview.txns.length && !fresh) toast('No new payments since your last import');
+  });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
   // re-render charts on rotate / resize
